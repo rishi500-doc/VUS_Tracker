@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="upload-wrapper">
+    <!-- Main Upload Interface -->
+    <div class="card" id="upload-card">
+        <div class="card-title">
+            <i data-lucide="upload-cloud"></i> High-Throughput Batch Import
+        </div>
+
+        <p style="color: var(--text-dim); font-size: 0.9rem; margin-top: -15px; margin-bottom: 25px;">
+            Supported formats: <span class="mono" style="color: var(--accent);">.CSV, .XLSX</span>. Maximum payload:
+            50MB.
+        </p>
+
+        <form method="POST" action="/bulk-upload" enctype="multipart/form-data" id="upload-form">
+            <div class="drop-zone" id="drop-zone">
+                <div class="drop-zone-content">
+                    <i data-lucide="file-up" style="width: 48px; height: 48px; margin-bottom: 15px; opacity: 0.5;"></i>
+                    <p id="file-label">Drag and drop genomic manifest or <span
+                            style="color: var(--accent); cursor: pointer; text-decoration: underline;">browse
+                            files</span></p>
+                    <input type="file" name="file" id="file-input" accept=".csv,.xlsx" required style="display: none;">
+                </div>
+            </div>
+
+            <div class="actions-row"
+                style="margin-top: 30px; display: flex; align-items: center; justify-content: space-between;">
+                <!-- Significantly Brighter Return Link -->
+                <a href="/dashboard" class="nav-btn primary">
+                    <i data-lucide="arrow-left"></i> Return to Dashboard
+                </a>
+
+                <button type="submit" class="btn-action" style="padding: 12px 30px; font-size: 1rem; cursor: pointer;">
+                    <i data-lucide="play"></i> Initialize Upload
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Technical Specifications Card -->
+    <div class="card" id="schema-card">
+        <div class="card-title">
+            <i data-lucide="binary"></i> Required Data Schema Manifest
+        </div>
+        <p style="color: var(--text-dim); font-size: 0.85rem; margin-bottom: 20px;">
+            The uploaded file must contain the following exact column headers to ensure correct parsing into the VUS
+            tracking engine.
+        </p>
+
+        <div class="schema-grid">
+            <div class="column-chip"><span>uhid</span></div>
+            <div class="column-chip"><span>patient_name</span></div>
+            <div class="column-chip"><span>gene</span></div>
+            <div class="column-chip"><span>transcript_id</span></div>
+            <div class="column-chip"><span>cdna_change</span></div>
+            <div class="column-chip"><span>protein_change</span></div>
+            <div class="column-chip"><span>variant_type</span></div>
+            <div class="column-chip"><span>inheritance</span></div>
+            <div class="column-chip"><span>zygosity</span></div>
+            <div class="column-chip"><span>clinvar_id</span></div>
+
+            <div class="column-chip"><span>classification</span></div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .upload-wrapper {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+
+    /* Custom Dropzone Styling */
+    .drop-zone {
+        border: 2px dashed var(--border-silk);
+        border-radius: 20px;
+        padding: 60px 20px;
+        text-align: center;
+        background: #f8fafc;
+        transition: all 0.3s ease;
+        position: relative;
+        cursor: pointer;
+    }
+
+    .drop-zone:hover {
+        background: #f1f5f9;
+        border-color: var(--accent);
+    }
+
+    .drop-zone.drag-over {
+        border-color: var(--accent);
+        background: #f0fdfa;
+        /* Teal 50 */
+        transform: scale(1.01);
+    }
+
+    .drop-zone-content p {
+        font-weight: 500;
+        color: var(--text-dim);
+    }
+
+    /* Schema Grid Styling */
+    .schema-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+    }
+
+    .column-chip {
+        background: white;
+        border: 1px solid var(--border-silk);
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--accent);
+        text-align: center;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .column-chip:hover {
+        background: #f0fdfa;
+        border-color: var(--accent);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+</style>
+
+<script>
+    // Initialize Lucide
+    lucide.createIcons();
+
+    // GSAP Entrance
+    gsap.from("#upload-card", { opacity: 0, y: 30, duration: 0.8, ease: "power4.out" });
+    gsap.from("#schema-card", { opacity: 0, y: 30, duration: 0.8, ease: "power4.out", delay: 0.2 });
+    gsap.from(".column-chip", {
+        opacity: 0,
+        scale: 0.9,
+        stagger: 0.05,
+        duration: 0.5,
+        delay: 0.5,
+        ease: "back.out(1.7)"
+    });
+
+    // File Input Interactivity
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileLabel = document.getElementById('file-label');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    ['dragleave', 'drop'].forEach(event => {
+        dropZone.addEventListener(event, () => dropZone.classList.remove('drag-over'));
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            const fileName = fileInput.files[0].name;
+            fileLabel.innerHTML = `Selected: <span style="color: var(--accent); font-weight: 600;">${fileName}</span>`;
+            gsap.fromTo(fileLabel, { scale: 0.9 }, { scale: 1, duration: 0.3 });
+            showToast(`Manifest "${fileName}" staged for upload`, "success");
+        }
+    });
+
+    // Handle Form Submit Animation
+    document.getElementById('upload-form').addEventListener('submit', (e) => {
+        const btn = e.target.querySelector('.btn-action');
+        btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Processing...';
+        lucide.createIcons();
+        gsap.to(".spin", { rotation: 360, repeat: -1, ease: "none", duration: 1 });
+    });
+</script>
+{% endblock %}

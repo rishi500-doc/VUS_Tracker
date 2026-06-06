@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- User Stats Calculation - Fixed to avoid lazy-loading DetachedInstanceError -->
+{% set total_users = users|length %}
+
+{# Find role IDs from the roles list to avoid accessing user.role relationship #}
+{% set bioinfo_role = roles|selectattr('name', 'equalto', 'bioinformatician')|first %}
+{% set geneticist_role = roles|selectattr('name', 'equalto', 'geneticist')|first %}
+{% set tech_role = roles|selectattr('name', 'equalto', 'lab_technician')|list|first %}
+
+{% set bioinfo_count = users|selectattr('role_id', 'equalto', bioinfo_role.role_id)|list|length if bioinfo_role else 0
+%}
+{% set geneticist_count = users|selectattr('role_id', 'equalto', geneticist_role.role_id)|list|length if geneticist_role
+else 0 %}
+{% set tech_count = users|selectattr('role_id', 'equalto', tech_role.role_id)|list|length if tech_role else 0 %}
+
+<div class="dashboard-grid">
+    <!-- Header Section -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2 style="margin: 0; font-weight: 700; letter-spacing: -0.5px;">User Administration</h2>
+
+        <a href="/dashboard" class="nav-btn primary">
+            <i data-lucide="layout-dashboard"></i> Return to Dashboard
+        </a>
+
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="stats-row"
+        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 10px;">
+        <div class="card stat-card">
+            <div class="stat-label"><i data-lucide="users"></i> Total Personnel</div>
+            <div class="stat-value">{{ total_users }}</div>
+            <div class="stat-sub">Registered platform users</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label" style="color: var(--accent);"><i data-lucide="microscope"></i> Geneticists</div>
+            <div class="stat-value">{{ geneticist_count }}</div>
+            <div class="stat-sub">Clinical review authority</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label" style="color: #a855f7;"><i data-lucide="binary"></i> Bioinformaticians</div>
+            <div class="stat-value">{{ bioinfo_count }}</div>
+            <div class="stat-sub">Pipeline & Data analysis</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label" style="color: var(--cls-likely);"><i data-lucide="flask-conical"></i> Lab
+                Technicians</div>
+            <div class="stat-value">{{ tech_count }}</div>
+            <div class="stat-sub">Data entry & processing</div>
+        </div>
+    </div>
+
+    <div class="insights-row" style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px;">
+        <!-- Distribution Chart -->
+        <div class="card">
+            <div class="card-title"><i data-lucide="pie-chart"></i> Role Distribution</div>
+            <div style="height: 250px; position: relative;">
+                <canvas id="roleDistributionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- User Inventory & Search -->
+        <div class="card">
+            <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+                <span><i data-lucide="list"></i> User Inventory</span>
+                <div style="display: flex; gap: 10px;">
+                    <div style="position: relative;">
+                        <i data-lucide="search"
+                            style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; color: var(--text-dim);"></i>
+                        <input type="text" id="userSearch" placeholder="Search users..."
+                            style="background: white; border: 1px solid var(--border-silk); border-radius: 8px; padding: 6px 10px 6px 32px; color: var(--text-main); font-size: 0.85rem;"
+                            onkeyup="filterUsers()">
+                    </div>
+                    <select id="roleFilter" onchange="filterUsers()"
+                        style="background: white; border: 1px solid var(--border-silk); border-radius: 8px; color: var(--text-main); font-size: 0.85rem; padding: 6px 10px;">
+                        <option value="all">All Roles</option>
+                        {% for r in roles %}
+                        <option value="{{ r.name }}">{{ r.name|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table id="userTable">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Current Role</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        {# We use role_id comparison or a safe lookup here #}
+                        {% set current_user_role_obj = roles|selectattr('role_id', 'equalto', user.role_id)|first %}
+                        {% set current_user_role = current_user_role_obj.name | default('unknown') %}
+                        <tr class="user-row" data-role="{{ current_user_role }}">
+                            <td class="mono">UID-{{ "%03d"|format(user.user_id) }}</td>
+                            <td><strong>{{ user.username }}</strong></td>
+                            <td>
+                                <span class="badge"
+                                    style="background: #f0fdfa; color: var(--accent); border: 1px solid #ccfbf1;">
+                                    {{ current_user_role | upper }}
+                                </span>
+                            </td>
+                            <td>
+                                <span
+                                    style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #16a34a;">
+                                    <span
+                                        style="width: 8px; height: 8px; background: #16a34a; border-radius: 50%;"></span>
+                                    Active
+                                </span>
+                            </td>
+                            <td>
+                                <div style="display: flex; gap: 8px;">
+                                    <button class="btn-action" style="padding: 6px 10px;"
+                                        onclick="editUser('{{ user.user_id }}', '{{ user.username }}', '{{ user.role_id }}')">
+                                        <i data-lucide="edit-3" style="width: 14px;"></i>
+                                    </button>
+                                    <button class="btn-action"
+                                        style="padding: 6px 10px; border-color: rgba(239, 68, 68, 0.2); color: #ef4444;"
+                                        onclick="openDeleteModal('{{ user.user_id }}', '{{ user.username }}')">
+                                        <i data-lucide="trash-2" style="width: 14px;"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= EDIT USER MODAL ================= -->
+<div id="editUserOverlay" class="login-overlay">
+    <div class="login-modal" id="editUserModal">
+        <button class="close-btn" onclick="closeEditUserModal()">✕</button>
+
+        <h2>👤 Edit User</h2>
+        <p class="login-sub">Modify personnel credentials and access</p>
+
+        <form id="editUserForm" method="POST" action="">
+            <label>Username</label>
+            <input type="text" name="username" id="edit_username" required>
+
+            <label>New Password (Optional)</label>
+            <input type="password" name="password" placeholder="Leave blank to keep current">
+
+            <label>Role</label>
+            <select name="role_id" id="edit_role_id" required>
+                {% for r in roles %}
+                {% if r.name|lower != 'admin' %}
+                <option value="{{ r.role_id }}">{{ r.name|title }}</option>
+                {% endif %}
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="login-btn">
+                Save Changes
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ================= DELETE CONFIRMATION MODAL ================= -->
+<div id="deleteUserOverlay" class="login-overlay">
+    <div class="login-modal" id="deleteUserModal" style="max-width: 400px; text-align: center;">
+        <div
+            style="width: 60px; height: 60px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+            <i data-lucide="alert-triangle" style="width: 32px; height: 32px;"></i>
+        </div>
+        <h2 style="color: #dc2626;">Delete User?</h2>
+        <p class="login-sub">Are you sure you want to remove <strong id="delete_target_name"
+                style="color: var(--text-main);"></strong>? This action cannot be undone and will revoke all platform
+            access.</p>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 30px;">
+            <button class="nav-btn" onclick="closeDeleteModal()" style="width: 100%; height: 48px;">Cancel</button>
+            <a id="confirm_delete_btn" href="#" class="login-btn"
+                style="background: #dc2626; color: white; display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 0;">
+                Delete User
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stat-card {
+        padding: 20px !important;
+        position: relative;
+    }
+
+    .stat-card i {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        opacity: 0.1;
+        width: 30px;
+        height: 30px;
+        color: var(--text-main);
+    }
+
+    .stat-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        margin-bottom: 5px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .stat-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    .stat-sub {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+    }
+
+    .user-row {
+        transition: all 0.2s ease;
+    }
+
+    .user-row:hover {
+        transform: translateX(5px);
+        background: #f8fafc;
+    }
+
+    .badge {
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+        initRoleChart();
+
+        gsap.from(".card", {
+            opacity: 0,
+            y: 20,
+            stagger: 0.1,
+            duration: 0.6,
+            ease: "power2.out"
+        });
+    });
+
+    function initRoleChart() {
+        const ctx = document.getElementById('roleDistributionChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Bioinformatician', 'Geneticist', 'Lab Tech', 'Other'],
+                datasets: [{
+                    data: [{{ bioinfo_count }}, {{ geneticist_count }}, {{ tech_count }}, { { total_users - (bioinfo_count + geneticist_count + tech_count) } }],
+    backgroundColor: ['#a855f7', '#38bdf8', '#fb923c', '#94a3b8'],
+        borderWidth: 0,
+            hoverOffset: 10
+                }]
+            },
+    options: {
+        responsive: true,
+            maintainAspectRatio: false,
+                plugins: {
+            legend: {
+                position: 'bottom',
+                    labels: { color: '#64748b', padding: 20, font: { family: 'Inter', size: 12 } }
+            }
+        },
+        cutout: '70%'
+    }
+        });
+    }
+
+    function filterUsers() {
+        const q = document.getElementById('userSearch').value.toLowerCase();
+        const role = document.getElementById('roleFilter').value;
+        const rows = document.querySelectorAll('.user-row');
+
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            const userRole = row.getAttribute('data-role');
+            const matchesSearch = text.includes(q);
+            const matchesRole = (role === 'all' || userRole === role);
+
+            row.style.display = (matchesSearch && matchesRole) ? '' : 'none';
+        });
+    }
+
+    function editUser(id, username, roleId) {
+        const overlay = document.getElementById("editUserOverlay");
+        const modal = document.getElementById("editUserModal");
+        const form = document.getElementById("editUserForm");
+
+        document.getElementById("edit_username").value = username;
+        document.getElementById("edit_role_id").value = roleId;
+        form.action = `/admin/edit-user/${id}`;
+
+        overlay.style.display = "flex";
+        gsap.fromTo(modal, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.7)" });
+    }
+
+    function closeEditUserModal() {
+        const overlay = document.getElementById("editUserOverlay");
+        const modal = document.getElementById("editUserModal");
+        gsap.to(modal, { scale: 0.85, opacity: 0, duration: 0.3, ease: "power2.in", onComplete: () => overlay.style.display = "none" });
+    }
+
+    // --- Custom Delete Modal Functions ---
+    function openDeleteModal(id, username) {
+        const overlay = document.getElementById("deleteUserOverlay");
+        const modal = document.getElementById("deleteUserModal");
+        const confirmBtn = document.getElementById("confirm_delete_btn");
+        const targetName = document.getElementById("delete_target_name");
+
+        targetName.textContent = username;
+        confirmBtn.href = `/admin/delete-user/${id}`;
+
+        overlay.style.display = "flex";
+        gsap.fromTo(modal, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.7)" });
+    }
+
+    function closeDeleteModal() {
+        const overlay = document.getElementById("deleteUserOverlay");
+        const modal = document.getElementById("deleteUserModal");
+        gsap.to(modal, { scale: 0.85, opacity: 0, duration: 0.3, ease: "power2.in", onComplete: () => overlay.style.display = "none" });
+    }
+</script>
+
+{% endblock %}

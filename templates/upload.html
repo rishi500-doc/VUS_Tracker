@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-grid">
+
+    <!-- form-header matching dashboard title style -->
+    <div class="form-header"
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div>
+            <div class="badge-pill"><i data-lucide="plus-circle" style="width: 12px;"></i> New Entry</div>
+            <div class="card-title" style="font-size: 1.8rem; margin: 0; color: #0d9488;">
+                <i data-lucide="dna" style="color: var(--accent);"></i> Register Variant
+            </div>
+            <div class="stat-sub">Enter patient genomic data for analysis</div>
+        </div>
+        <a href="/dashboard" class="nav-btn primary">
+            <i data-lucide="layout-dashboard"></i> Return to Dashboard
+        </a>
+    </div>
+
+    <!-- Main Form Container -->
+    <form method="POST" action="/upload" id="variant-form" novalidate>
+
+        <!-- Patient Info Card -->
+        <div class="card full-width" style="animation-delay: 0.1s;">
+            <div class="card-title">
+                <i data-lucide="user"></i> Patient Identification
+            </div>
+
+            <div class="input-grid">
+                <div class="field-group">
+                    <label for="uhid">UHID <span class="req">*</span></label>
+                    <div class="input-container">
+                        <i data-lucide="hash"></i>
+                        <input type="text" id="uhid" name="uhid" placeholder="e.g. PX-99281" required
+                            class="modern-input">
+                    </div>
+                    <span class="error-msg" id="uhid-error">Required</span>
+                </div>
+
+                <div class="field-group">
+                    <label for="patient_name">Patient Name <span class="req">*</span></label>
+                    <div class="input-container">
+                        <i data-lucide="user"></i>
+                        <input type="text" id="patient_name" name="patient_name" placeholder="Legal Name" required
+                            class="modern-input">
+                    </div>
+                    <span class="error-msg" id="name-error">Required</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2-Column Grid for Technical Data -->
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px;">
+
+            <!-- Genomic Specifications -->
+            <div class="card" style="animation-delay: 0.2s; margin-bottom: 0;">
+                <div class="card-title">
+                    <i data-lucide="microscope"></i> Genomic Specifications
+                </div>
+
+                <div class="input-grid">
+                    <div class="field-group">
+                        <label for="gene">Gene Symbol <span class="req">*</span></label>
+                        <input type="text" id="gene" name="gene" class="modern-input uppercase" placeholder="BRCA1"
+                            required>
+                    </div>
+                </div>
+
+                <!-- ADDED: Coordinates Row (4 columns) -->
+                <div class="input-grid" style="margin-top: 20px; grid-template-columns: 1fr 1.5fr 0.8fr 0.8fr;">
+                    <div class="field-group">
+                        <label for="chromosome">Chr</label>
+                        <select id="chromosome" name="chromosome" class="modern-select">
+                            <option value="" disabled selected>Select</option>
+                            {% for i in range(1, 23) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}
+                            <option value="X">X</option>
+                            <option value="Y">Y</option>
+                            <option value="M">M</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="position">Pos (hg38)</label>
+                        <input type="number" id="position" name="position" class="modern-input mono"
+                            placeholder="12345678">
+                    </div>
+                    <div class="field-group">
+                        <label for="ref">Ref</label>
+                        <input type="text" id="ref" name="ref" class="modern-input uppercase mono" placeholder="A">
+                    </div>
+                    <div class="field-group">
+                        <label for="alt">Alt</label>
+                        <input type="text" id="alt" name="alt" class="modern-input uppercase mono" placeholder="G">
+                    </div>
+                </div>
+
+                <div class="input-grid" style="margin-top: 20px;">
+
+                    <div class="field-group">
+                        <label for="transcript_id">Transcript ID</label>
+                        <input type="text" id="transcript_id" name="transcript_id" class="modern-input"
+                            placeholder="NM_007294.4">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="cdna_change">cDNA Change <span class="req">*</span></label>
+                        <input type="text" id="cdna_change" name="cdna_change" class="modern-input mono"
+                            placeholder="c.5266dup" required>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="protein_change">Protein Change</label>
+                        <input type="text" id="protein_change" name="protein_change" class="modern-input mono"
+                            placeholder="p.Gln1756fs">
+                    </div>
+                </div>
+
+                <div class="input-grid" style="margin-top: 24px;">
+                    <div class="field-group">
+                        <label for="variant_type">Variant Type</label>
+                        <select id="variant_type" name="variant_type" class="modern-select">
+                            <option value="Missense">Missense</option>
+                            <option value="Nonsense">Nonsense</option>
+                            <option value="Splice">Splice</option>
+                            <option value="Frameshift">Frameshift</option>
+                            <option value="Indel">Indel</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="inheritance">Inheritance</label>
+                        <select id="inheritance" name="inheritance" class="modern-select">
+                            <option value="Autosomal dominant">Autosomal Dominant</option>
+                            <option value="Autosomal recessive">Autosomal Recessive</option>
+                            <option value="X-linked">X-linked</option>
+                            <option value="De novo">De Novo</option>
+                            <option value="Unknown">Unknown</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="zygosity">Zygosity</label>
+                        <select id="zygosity" name="zygosity" class="modern-select">
+                            <option value="Heterozygous">Heterozygous</option>
+                            <option value="Homozygous">Homozygous</option>
+                            <option value="Hemizygous">Hemizygous</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clinical Assessment (Sidebar feel) -->
+            <div class="card" style="animation-delay: 0.3s; margin-bottom: 0; display: flex; flex-direction: column;">
+                <div class="card-title">
+                    <i data-lucide="shield-check"></i> Analysis
+                </div>
+
+                <div class="field-group" style="margin-bottom: 20px;">
+                    <label for="clinvar_id">ClinVar ID</label>
+                    <div class="input-container">
+                        <i data-lucide="database"></i>
+                        <input type="text" id="clinvar_id" name="clinvar_id" class="modern-input"
+                            placeholder="e.g. 123456">
+                    </div>
+                </div>
+
+
+
+                <div class="field-group" style="margin-bottom: auto;">
+                    <label for="classification">Current Classification</label>
+                    <select id="classification" name="classification" class="modern-select classification-select"
+                        style="height: 50px; font-size: 1rem;">
+                        <option value="Pathogenic">Pathogenic</option>
+                        <option value="Likely Pathogenic">Likely Pathogenic</option>
+                        <option value="VUS" selected>VUS</option>
+                        <option value="Likely Benign">Likely Benign</option>
+                        <option value="Benign">Benign</option>
+                    </select>
+                </div>
+
+                <!-- Submit Button Area -->
+                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border-silk);">
+                    <button type="submit" class="btn-action primary-submit"
+                        style="width: 100%; justify-content: center;">
+                        <i data-lucide="save"></i> Save Record
+                    </button>
+                    <div id="status-message" class="status-indicator"
+                        style="justify-content: center; margin-top: 10px;">
+                        <i data-lucide="check-circle" style="width: 14px;"></i> Ready to index
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </form>
+</div>
+
+<style>
+    /* Reusing Dashboard Grid */
+    .dashboard-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+        max-width: 1200px;
+        /* Limit width for readability */
+        margin: 0 auto;
+    }
+
+    /* Badge Pills */
+    .badge-pill {
+        background: #f0fdfa;
+        color: var(--accent);
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+        border: 1px solid #ccfbf1;
+    }
+
+    .stat-sub {
+        font-size: 0.85rem;
+        color: var(--text-dim);
+    }
+
+    /* Form specific overrides */
+    .req {
+        color: #ef4444;
+        margin-left: 2px;
+    }
+
+    .uppercase {
+        text-transform: uppercase;
+    }
+
+    .mono {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.85rem;
+    }
+
+    .error-msg {
+        color: #f87171;
+        font-size: 0.75rem;
+        margin-top: 6px;
+        display: none;
+        font-weight: 500;
+    }
+
+    .field-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .field-group label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        margin-bottom: 8px;
+        letter-spacing: 0.5px;
+    }
+
+    .input-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+    }
+
+    /* Modern Inputs */
+    .modern-input,
+    .input-container input {
+        background: #f8fafc;
+        border: 1px solid var(--border-silk);
+        padding: 12px 16px;
+        border-radius: 12px;
+        color: var(--text-main);
+        font-family: inherit;
+        font-size: 0.9rem;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .modern-input:focus,
+    .input-container input:focus {
+        outline: none;
+        border-color: var(--accent);
+        background: white;
+        box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* Select Styling */
+    .modern-select {
+        background: #f8fafc;
+        border: 1px solid var(--border-silk);
+        padding: 12px 16px;
+        border-radius: 12px;
+        color: var(--text-main);
+        font-family: inherit;
+        font-size: 0.9rem;
+        width: 100%;
+        appearance: none;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        background-size: 16px;
+    }
+
+    .modern-select:focus {
+        outline: none;
+        border-color: var(--accent);
+        background-color: white;
+    }
+
+    /* Input with Icon */
+    .input-container {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-container i {
+        position: absolute;
+        left: 14px;
+        width: 16px;
+        color: var(--text-dim);
+        pointer-events: none;
+    }
+
+    .input-container input {
+        padding-left: 42px;
+    }
+
+    /* Classification Coloring */
+    .classification-select {
+        font-weight: 700;
+        color: #ca8a04;
+        border-left: 4px solid #ca8a04;
+    }
+
+    /* Submit Button */
+    .primary-submit {
+        background: var(--accent);
+        color: white;
+        font-weight: 700;
+        border: none;
+        padding: 14px;
+        border-radius: 12px;
+        font-size: 1rem;
+        box-shadow: 0 4px 6px -1px var(--accent-glow);
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+
+    .primary-submit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px var(--accent-glow);
+        background: #0f766e;
+    }
+
+    .status-indicator {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    /* Animations */
+    .card {
+        animation: fadeUp 0.6s ease-out forwards;
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    @keyframes fadeUp {
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @media (max-width: 900px) {
+        div[style*="grid-template-columns: 2fr 1fr"] {
+            grid-template-columns: 1fr !important;
+        }
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+
+        const form = document.getElementById('variant-form');
+        const geneInput = document.getElementById('gene');
+        const classSelect = document.getElementById('classification');
+
+        // Live Uppercase
+        geneInput.addEventListener('input', (e) => {
+            e.target.value = e.target.value.toUpperCase();
+        });
+
+        // Classification Coloring
+        const updateClassColor = () => {
+            const val = classSelect.value;
+            let color = '#facc15'; // VUS default
+
+            if (val.includes('Pathogenic') && !val.includes('Likely')) color = '#ef4444';
+            else if (val.includes('Likely Pathogenic')) color = '#fb923c';
+            else if (val.includes('Benign') && !val.includes('Likely')) color = '#22c55e';
+            else if (val.includes('Likely Benign')) color = '#4ade80';
+
+            classSelect.style.color = color;
+            classSelect.style.borderLeftColor = color;
+        };
+        classSelect.addEventListener('change', updateClassColor);
+        updateClassColor();
+
+        // Submit Logic
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Validation
+            let isValid = true;
+            document.querySelectorAll('.error-msg').forEach(el => el.style.display = 'none');
+
+            if (!document.getElementById('uhid').value) {
+                document.getElementById('uhid-error').style.display = 'block';
+                isValid = false;
+            }
+            if (!document.getElementById('patient_name').value) {
+                document.getElementById('name-error').style.display = 'block';
+                isValid = false;
+            }
+
+            if (!isValid) return;
+
+            const btn = form.querySelector('.primary-submit');
+            const originalContent = btn.innerHTML;
+
+            btn.disabled = true;
+            btn.style.opacity = '0.8';
+            btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Indexing...';
+            lucide.createIcons();
+
+            setTimeout(() => {
+                form.submit();
+            }, 800);
+        });
+    });
+</script>
+{% endblock %}

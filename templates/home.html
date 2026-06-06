@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenoSphere | Next-Gen Genomic Intelligence</title>
+
+    <!-- Fonts & Icons -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --accent: #0d9488;
+            /* Teal 600 */
+            --accent-soft: rgba(13, 148, 136, 0.1);
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --helix-speed: 15s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* --- Background Animation --- */
+        .grid-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                radial-gradient(circle at 50% 50%, rgba(13, 148, 136, 0.03) 0%, transparent 50%),
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            z-index: -2;
+        }
+
+        /* --- Header/Nav --- */
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 6%;
+            position: fixed;
+            top: 0;
+            width: 100%;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 32px;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+        }
+
+        .btn-portal {
+            background: var(--accent);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: inline-block;
+        }
+
+        .btn-portal:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px var(--accent-soft);
+        }
+
+        /* --- Hero Section --- */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 120px 10% 60px;
+            position: relative;
+        }
+
+        .hero-content {
+            max-width: 600px;
+            z-index: 2;
+            color: var(--text-primary);
+        }
+
+        .hero h1 {
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 24px;
+            color: var(--text-primary);
+        }
+
+        .hero h1 span {
+            color: var(--accent);
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+        }
+
+        /* --- DNA Helix Animation --- */
+        .helix-container {
+            position: relative;
+            width: 300px;
+            height: 500px;
+            perspective: 1200px;
+            display: flex;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .helix-visual {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            animation: rotateHelix var(--helix-speed) linear infinite;
+        }
+
+        @keyframes rotateHelix {
+            from {
+                transform: rotateY(0deg);
+            }
+
+            to {
+                transform: rotateY(360deg);
+            }
+        }
+
+        .base-pair {
+            position: absolute;
+            width: 160px;
+            height: 2px;
+            background: rgba(0, 0, 0, 0.1);
+            left: 50%;
+            transform-origin: center;
+            margin-left: -80px;
+        }
+
+        .node {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            top: -4px;
+            box-shadow: 0 0 10px var(--accent-soft);
+        }
+
+        .node-a {
+            left: 0;
+            background: var(--accent);
+        }
+
+        .node-b {
+            right: 0;
+            background: #cbd5e1;
+            box-shadow: none;
+        }
+
+        /* --- Feature Section --- */
+        .section-padding {
+            padding: 100px 10%;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
+            margin-top: 60px;
+        }
+
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .feature-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-8px);
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .icon-box {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        .feature-card h3 {
+            font-size: 1.4rem;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        .feature-card p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        /* --- Content Blocks --- */
+        .content-block {
+            display: flex;
+            align-items: center;
+            gap: 80px;
+            margin-top: 120px;
+        }
+
+        .visual-frame {
+            flex: 1;
+            position: relative;
+            border-radius: 30px;
+            overflow: hidden;
+            aspect-ratio: 16/10;
+            border: 1px solid var(--border);
+            background: #f1f5f9;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Loading Shimmer Effect */
+        .visual-frame::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+            animation: shimmer 2s infinite;
+            z-index: 0;
+            /* Behind the image */
+        }
+
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .visual-frame img {
+            position: relative;
+            z-index: 1;
+            /* Above the shimmer */
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.8s ease;
+            display: block;
+            opacity: 0;
+            /* Start hidden for smooth fade-in */
+        }
+
+        .visual-frame img.loaded {
+            opacity: 1;
+        }
+
+        .visual-frame:hover img {
+            transform: scale(1.05);
+        }
+
+        .text-side {
+            flex: 1;
+        }
+
+        .text-side h2 {
+            font-size: 2.2rem;
+            margin-bottom: 24px;
+            line-height: 1.2;
+            color: var(--text-primary);
+        }
+
+        /* --- Sequence Display --- */
+        .sequence-bg {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 30px;
+            margin-top: 40px;
+            font-family: 'JetBrains Mono', monospace;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .sequence-line {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 8px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+
+        .sequence-line .label {
+            color: var(--text-secondary);
+            opacity: 0.7;
+        }
+
+        .sequence-line .bases {
+            color: var(--accent);
+            letter-spacing: 2px;
+            font-weight: 500;
+        }
+
+        /* --- Footer --- */
+        footer {
+            padding: 80px 10% 40px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .footer-logo {
+            margin-bottom: 20px;
+            justify-content: center;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            font-size: 1.2rem;
+        }
+
+        .copyright {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        /* ================= LOGIN MODAL ================= */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.2);
+            /* Lighter backdrop */
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .login-modal {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px;
+            width: 360px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            position: relative;
+            animation: popIn 0.4s ease;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .login-modal h2 {
+            margin-bottom: 8px;
+            text-align: center;
+            color: var(--text-primary);
+        }
+
+        .login-sub {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        .login-modal label {
+            font-size: 0.8rem;
+            margin-bottom: 4px;
+            display: block;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .password-container {
+            position: relative;
+            width: 100%;
+        }
+
+        .login-modal input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            color: var(--text-primary);
+            font-family: inherit;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 12px;
+            top: 12px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .password-toggle:hover {
+            color: var(--accent);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .login-btn:hover {
+            box-shadow: 0 4px 12px var(--accent-soft);
+            background: #0f766e;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        /* Login error / feedback */
+        .login-error {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-left: 3px solid #ef4444;
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .login-error.visible {
+            display: block;
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 1024px) {
+            .content-block {
+                gap: 40px;
+            }
+
+            .hero {
+                padding-left: 6%;
+                padding-right: 6%;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .hero {
+                flex-direction: column;
+                text-align: center;
+                height: auto;
+                padding-top: 140px;
+            }
+
+            .hero-content {
+                margin-bottom: 60px;
+                max-width: 100%;
+            }
+
+            .helix-container {
+                height: 400px;
+                margin: 0 auto;
+                width: 100%;
+                max-width: 250px;
+            }
+
+            .content-block {
+                flex-direction: column !important;
+                text-align: center;
+                margin-top: 80px;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .text-side ul {
+                display: inline-block;
+                text-align: left;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+
+            .section-padding {
+                padding: 60px 6%;
+            }
+
+            .feature-card {
+                padding: 30px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="grid-bg"></div>
+
+    <nav>
+        <a href="#" class="logo">
+            <i data-lucide="dna"></i> GenoSphere
+        </a>
+        <div class="nav-links">
+            <a href="#features">Sequencing</a>
+            <a href="#analysis">Analysis</a>
+            <a href="#">Research</a>
+
+        </div>
+        <a href="#" class="btn-portal" onclick="openLogin()">Researcher Portal</a>
+
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Decode the <span>Future</span> of Health</h1>
+            <p>Leveraging high-throughput sequencing and AI-driven variant interpretation to transform genomic data into
+                clinical breakthroughs.</p>
+            <div style="display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;">
+                <a href="#" class="btn-portal" onclick="openLogin()" style="padding: 16px 32px; font-size: 1rem;">
+                    Get Started
+                </a>
+
+
+            </div>
+        </div>
+
+        <div class="helix-container" id="helix">
+            <div class="helix-visual" id="helix-wrap">
+                <!-- Base pairs generated by JS -->
+            </div>
+        </div>
+    </section>
+
+    <section class="section-padding" id="features">
+        <div style="text-align: center; max-width: 800px; margin: 0 auto 60px;">
+            <h2 style="font-size: clamp(2rem, 4vw, 2.8rem); margin-bottom: 20px;">Precision at Every Base</h2>
+
+        </div>
+
+
+
+        <!-- First Content Block -->
+        <div class="content-block" id="analysis">
+            <div class="visual-frame">
+                <img src="{{ url_for('static', filename='images/dna.jpg') }}" alt="Scientist analyzing genetic data"
+                    onload="this.classList.add('loaded')"
+                    onerror="this.src='https://via.placeholder.com/1200x800/0f172a/38bdf8?text=Analysis+Module'">
+            </div>
+            <div class="text-side">
+                <h2 style="color: var(--accent);">Integrated Data Ecosystem</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 24px;">Break down silos between clinical labs and
+                    research institutes. Our secure, HIPAA-compliant cloud environment enables real-time collaboration
+                    on complex cases.</p>
+                <ul style="list-style: none; color: var(--text-secondary);">
+                    <li style="margin-bottom: 14px; display: flex; align-items: center; gap: 12px;">
+                        <i data-lucide="check-circle-2" style="color: var(--accent); width: 20px;"></i> Native ClinVar &
+                        gnomAD integration
+                    </li>
+                    <li style="margin-bottom: 14px; display: flex; align-items: center; gap: 12px;">
+                        <i data-lucide="check-circle-2" style="color: var(--accent); width: 20px;"></i> Automated ACMG
+                        Classification
+                    </li>
+                    <li style="margin-bottom: 14px; display: flex; align-items: center; gap: 12px;">
+                        <i data-lucide="check-circle-2" style="color: var(--accent); width: 20px;"></i> Custom Family
+                        Pedigree Builder
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Second Content Block -->
+        <div class="content-block" style="flex-direction: row-reverse;">
+            <div class="visual-frame">
+                <img src="{{ url_for('static', filename='images/chromo.jpg') }}" alt="Genomic sequence visualization"
+                    onload="this.classList.add('loaded')"
+                    onerror="this.src='https://via.placeholder.com/1200x800/0f172a/38bdf8?text=Clinical+Support'">
+            </div>
+            <div class="text-side">
+                <h2>Clinical Decision Support</h2>
+                <p style="color: var(--text-secondary);">Empower clinicians with evidence-based insights. Our engine
+                    cross-references thousands of publications and clinical trials to provide current therapeutic
+                    associations.</p>
+
+                <div class="sequence-bg" id="dna-seq-display">
+                    <!-- Dynamic sequence rows -->
+                </div>
+            </div>
+        </div>
+        <!-- ================= LOGIN MODAL ================= -->
+        <div id="loginModal" class="login-overlay">
+            <div class="login-modal">
+                <button class="close-btn" onclick="closeLogin()">✕</button>
+
+                <h2>🔐 Secure Login</h2>
+                <p class="login-sub">Authorized access only</p>
+                {# Show server-provided error message or flashed messages #}
+                {% if error %}
+                <div class="login-error visible">{{ error }}</div>
+                {% endif %}
+
+                {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                <div class="login-error visible">{{ messages[0] }}</div>
+                {% endif %}
+                {% endwith %}
+
+                <form method="POST" action="/login">
+                    <label>Username</label>
+                    <input type="text" name="username" required>
+
+                    <label>Password</label>
+                    <div class="password-container">
+                        <input type="password" name="password" id="password" required>
+                        <button type="button" class="password-toggle" onclick="togglePassword()">
+                            <i data-lucide="eye" id="toggleIcon"></i>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="login-btn">Login</button>
+                </form>
+            </div>
+        </div>
+
+    </section>
+
+    <footer>
+        <div class="logo footer-logo">
+            <i data-lucide="dna"></i> GenoSphere
+        </div>
+        <p class="copyright">&copy; 2024 GenoSphere Intelligence. All rights reserved. For clinical research use only.
+        </p>
+    </footer>
+
+    <script>
+        // Initialize Lucide
+        lucide.createIcons();
+
+        // Generate Helix Base Pairs
+        const helixWrap = document.getElementById('helix-wrap');
+        const pairsCount = 24;
+
+        for (let i = 0; i < pairsCount; i++) {
+            const pair = document.createElement('div');
+            pair.className = 'base-pair';
+
+            const rotation = i * 20;
+            const yPos = i * 18;
+
+            pair.style.transform = `translateY(${yPos}px) rotateY(${rotation}deg)`;
+            pair.innerHTML = `
+                <div class="node node-a"></div>
+                <div class="node node-b"></div>
+            `;
+            helixWrap.appendChild(pair);
+        }
+
+        // Generate Mock DNA Sequence Text
+        const seqDisplay = document.getElementById('dna-seq-display');
+        const nucleotides = ['A', 'T', 'C', 'G'];
+
+        function generateSequence() {
+            seqDisplay.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                let row = document.createElement('div');
+                row.className = 'sequence-line';
+                let bases = '';
+                for (let j = 0; j < 25; j++) {
+                    bases += nucleotides[Math.floor(Math.random() * 4)];
+                }
+                row.innerHTML = `<span class="label">CHR_0${i + 1}</span> <span class="bases">${bases}</span>`;
+                seqDisplay.appendChild(row);
+            }
+        }
+        generateSequence();
+
+        // GSAP Animations
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Hero Animation
+        gsap.from(".hero-content h1", {
+            opacity: 0,
+            y: 40,
+            duration: 1,
+            ease: "power4.out"
+        });
+
+        gsap.from(".hero-content p, .hero-content div", {
+            opacity: 0,
+            y: 20,
+            duration: 0.8,
+            delay: 0.3,
+            stagger: 0.2,
+            ease: "power3.out"
+        });
+
+        gsap.from(".helix-container", {
+            opacity: 0,
+            scale: 0.9,
+            duration: 1.2,
+            delay: 0.5,
+            ease: "power2.out"
+        });
+
+        // Feature Card Scroll Reveal
+        gsap.from(".feature-card", {
+            scrollTrigger: {
+                trigger: ".feature-grid",
+                start: "top 85%",
+            },
+            opacity: 0,
+            y: 40,
+            stagger: 0.1,
+            duration: 0.6,
+            ease: "power2.out"
+        });
+
+        // Content Blocks Entrance
+        gsap.utils.toArray('.content-block').forEach((block, i) => {
+            const frame = block.querySelector('.visual-frame');
+            const text = block.querySelector('.text-side');
+
+            gsap.from(frame, {
+                scrollTrigger: {
+                    trigger: block,
+                    start: "top 80%",
+                },
+                opacity: 0,
+                x: i % 2 === 0 ? -40 : 40,
+                duration: 1,
+                ease: "power3.out"
+            });
+
+            gsap.from(text, {
+                scrollTrigger: {
+                    trigger: block,
+                    start: "top 80%",
+                },
+                opacity: 0,
+                x: i % 2 === 0 ? 40 : -40,
+                duration: 1,
+                delay: 0.2,
+                ease: "power3.out"
+            });
+        });
+
+        function openLogin() {
+            document.getElementById("loginModal").style.display = "flex";
+        }
+
+        function closeLogin() {
+            document.getElementById("loginModal").style.display = "none";
+        }
+
+        function togglePassword() {
+            const passwordInput = document.getElementById("password");
+            const toggleIcon = document.getElementById("toggleIcon");
+            if (passwordInput.type === "password") {
+                passwordInput.type = "text";
+                toggleIcon.setAttribute("data-lucide", "eye-off");
+            } else {
+                passwordInput.type = "password";
+                toggleIcon.setAttribute("data-lucide", "eye");
+            }
+            lucide.createIcons();
+        }
+
+        // Auto-open login modal if server indicated an error or flashed a message
+        {% if error or get_flashed_messages() %}
+        document.addEventListener('DOMContentLoaded', function () {
+            openLogin();
+            setTimeout(function () {
+                const u = document.querySelector('#loginModal input[name="username"]');
+                if (u) u.focus();
+            }, 250);
+
+            // Auto-dismiss login error after 4 seconds with a short fade
+            const err = document.querySelector('.login-error.visible');
+            if (err) {
+                // ensure transition style
+                err.style.transition = 'opacity 0.45s ease';
+                setTimeout(function () {
+                    err.style.opacity = '0';
+                    setTimeout(function () {
+                        err.classList.remove('visible');
+                        // remove inline opacity so CSS can control future shows
+                        err.style.display = 'none';
+                        err.style.opacity = '';
+                    }, 480);
+                }, 4000);
+            }
+        });
+        {% endif %}
+    </script>
+</body>
+
+</html>

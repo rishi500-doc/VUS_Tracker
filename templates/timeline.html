@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="timeline-wrapper">
+    <!-- Header Section -->
+    <div class="timeline-header"
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <div>
+            <div class="badge classification-vus" style="margin-bottom: 10px; display: inline-block;">Clinical History
+            </div>
+            <h2 style="margin: 0; font-size: 2rem; display: flex; align-items: center; gap: 15px;">
+                <i data-lucide="activity" style="color: var(--accent);"></i>
+                Variant Evidence Timeline
+            </h2>
+            <p style="color: var(--text-dim); margin: 5px 0 0 0;">
+                Tracking reclassification events for Variant ID: <span class="mono"
+                    style="color: var(--accent); font-weight: 600;">{{ variant_id }}</span>
+            </p>
+        </div>
+        <a href="/dashboard" class="nav-btn primary">
+            <i data-lucide="arrow-left"></i> Return to Dashboard
+        </a>
+
+    </div>
+
+    <!-- Visualization Card -->
+    <div class="card" id="chart-card" style="margin-bottom: 30px;">
+        <div class="card-title">
+            <i data-lucide="trending-up"></i> Pathogenicity Evolution
+        </div>
+        <div style="height: 350px; width: 100%; position: relative;">
+            <canvas id="timelineChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Data Table Card -->
+    <div class="card" id="table-card">
+        <div class="card-title">
+            <i data-lucide="list-tree"></i> Evidence Audit Log
+        </div>
+
+        <div class="table-container">
+            <table id="timeline-table">
+                <thead>
+                    <tr>
+                        <th>Date of Entry</th>
+                        <th>Source / Laboratory</th>
+                        <th>Evidence Category</th>
+                        <th>State Transition</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <div id="loading-state" style="text-align: center; padding: 40px; color: var(--text-dim);">
+            <i data-lucide="loader-2" class="spin" style="width: 32px; height: 32px; margin-bottom: 10px;"></i>
+            <p>Retrieving genomic audit logs...</p>
+        </div>
+    </div>
+</div>
+
+<style>
+    .timeline-wrapper {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    /* Transition arrow styling */
+    .transition-arrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.85rem;
+    }
+
+    .old-val {
+        color: var(--text-dim);
+        text-decoration: line-through;
+        opacity: 0.6;
+    }
+
+    .new-val {
+        color: var(--accent);
+        font-weight: 600;
+    }
+
+
+
+    .spin {
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        from {
+            transform: rotate(0deg);
+        }
+
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+<script>
+    const variantId = {{ variant_id }};
+
+    // Initialize UI
+    lucide.createIcons();
+
+    fetch(`/api/timeline/${variantId}`)
+        .then(res => res.json())
+        .then(data => {
+            const tbody = document.querySelector("#timeline-table tbody");
+            const loading = document.getElementById("loading-state");
+
+            if (data.length === 0) {
+                loading.innerHTML = '<p>No evidence history found for this variant.</p>';
+                return;
+            }
+            loading.style.display = "none";
+
+            const labels = [];
+            const values = [];
+
+            data.forEach((e, index) => {
+                const row = document.createElement("tr");
+                row.className = "timeline-row";
+                row.style.opacity = "0"; // Initial state for GSAP
+
+                row.innerHTML = `
+                    <td class="mono" style="color: var(--text-dim);">${e.date}</td>
+                    <td><div style="font-weight: 600;">${e.source}</div></td>
+                    <td><span class="badge" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-silk);">${e.type}</span></td>
+                    <td>
+                        <div class="transition-arrow">
+                            <span class="old-val">${e.old || "None"}</span>
+                            <i data-lucide="chevron-right" style="width: 14px;"></i>
+                            <span class="new-val">${e.new || "Initial"}</span>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+
+                labels.push(e.date);
+                values.push(index + 1);
+            });
+
+            // Re-run Lucide for dynamic icons
+            lucide.createIcons();
+
+            // GSAP Entrance for Rows
+            gsap.to(".timeline-row", {
+                opacity: 1,
+                y: 0,
+                x: 0,
+                stagger: 0.1,
+                duration: 0.6,
+                ease: "power2.out",
+                startAt: { y: 10 }
+            });
+
+            // Initialize Modern Chart
+            const ctx = document.getElementById("timelineChart").getContext("2d");
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, 'rgba(13, 148, 136, 0.2)'); // Teal
+            gradient.addColorStop(1, 'rgba(13, 148, 136, 0)');
+
+            new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: "Accumulated Evidence",
+                        data: values,
+                        borderColor: "#0d9488", // Teal 600
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        pointBackgroundColor: "#0d9488",
+                        pointBorderColor: "#fff",
+                        pointHoverRadius: 8,
+                        pointRadius: 6,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            titleColor: '#0f172a',
+                            bodyColor: '#64748b',
+                            titleFont: { family: 'Inter', size: 13, weight: 'bold' },
+                            bodyFont: { family: 'Inter' },
+                            padding: 12,
+                            borderColor: '#e2e8f0',
+                            borderWidth: 1,
+                            displayColors: false,
+                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,0.05)' },
+                            ticks: {
+                                stepSize: 1,
+                                color: '#64748b',
+                                font: { family: 'JetBrains Mono' }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#64748b',
+                                font: { family: 'JetBrains Mono' }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+
+    // Page Entrance Animations
+    gsap.from(".timeline-header", { opacity: 0, x: -20, duration: 1, ease: "power4.out" });
+    gsap.from(".card", { opacity: 0, y: 30, stagger: 0.2, duration: 1, ease: "power4.out" });
+</script>
+{% endblock %}
