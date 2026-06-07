@@ -95,7 +95,6 @@ class Variant(Base):
     evidence_history = relationship("EvidenceHistory", backref="variant", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="variant", cascade="all, delete-orphan", overlaps="variant")
     acmg_rules = relationship("ACMGRule", backref="variant", cascade="all, delete-orphan")
-    ml_predictions = relationship("MLPrediction", backref="variant", cascade="all, delete-orphan")
     acmg_evidence = relationship("ACMGEvidence", backref="variant", uselist=False, cascade="all, delete-orphan")
 
 
@@ -169,20 +168,6 @@ class ACMGRule(Base):
     applied_at = Column(TIMESTAMP, server_default=func.now())
 
 
-# -----------------------------
-# ML PREDICTIONS
-# -----------------------------
-class MLPrediction(Base):
-    __tablename__ = "ml_predictions"
-
-    prediction_id = Column(Integer, primary_key=True)
-    variant_id = Column(Integer, ForeignKey("variants.variant_id"))
-
-    pathogenicity_score = Column(Float)     # 0.0 – 1.0
-    predicted_class = Column(String(30))    # Likely Pathogenic / Benign
-    model_version = Column(String(20))
-
-    created_at = Column(TIMESTAMP, server_default=func.now())
 
 
 # -----------------------------

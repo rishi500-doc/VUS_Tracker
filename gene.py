@@ -18,6 +18,9 @@ import re
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 
+app = Flask(__name__)
+app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
+
 
 
 
@@ -141,7 +144,6 @@ from database.models import (
     EvidenceHistory,
     Alert,
     ACMGRule,
-    MLPrediction,
     Base
 )
 
@@ -341,7 +343,6 @@ def dashboard():
     # Eager-load ACMG rules to avoid DetachedInstanceError when rendering template
     variants = db.query(Variant).options(joinedload(Variant.acmg_rules)).order_by(Variant.variant_id).all()
     alerts = db.query(Alert).options(joinedload(Alert.variant)).order_by(Alert.created_at.desc()).all()
-    ml_predictions = db.query(MLPrediction).order_by(MLPrediction.created_at.desc()).limit(10).all()
 
     # Calculate stats in Python (more robust than Jinja2 selectattr)
     # Calculate stats in Python (Robust Normalization)
@@ -384,7 +385,6 @@ def dashboard():
         "dashboard.html",
         variants=variants,
         alerts=alerts,
-        ml_predictions=ml_predictions,
         roles=roles,
         stats=stats
     )
@@ -814,6 +814,13 @@ def fetcher_status():
     """Poll for background fetcher status."""
     return jsonify(FETCH_STATUS)
 
+@app.route("/api/scheduler-status")
+@login_required
+def api_scheduler_status():
+    """Get current scheduler status and job information."""
+    from scheduler.job_config import get_scheduler_status
+    return jsonify(get_scheduler_status())
+
 # ✅ NEW: Run fetcher for SPECIFIC variant
 @app.route("/run-fetcher/<int:variant_id>")
 @login_required
@@ -839,34 +846,35 @@ def timeline_view(variant_id):
     return render_template("timeline.html", variant_id=variant_id)
 
 
-@app.route("/api/ml-predictions")
-def api_ml_predictions():
+# 🧠 AI EXPLAINER FRONTEND
+@app.route("/ai-explain/<int:variant_id>")
+@login_required
+def ai_explain_page(variant_id):
+    """Render AI explanation UI for a variant."""
     db = SessionLocal()
-
-    predictions = (
-        db.query(MLPrediction)
-        .order_by(MLPrediction.created_at.desc())
-        .all()
-    )
-
-    data = []
-    for p in predictions:
-        data.append({
-            "variant_id": p.variant_id,
-            "score": round(p.pathogenicity_score, 3),
-            "predicted_class": p.predicted_class,
-            "model": p.model_version,
-            "date": str(p.created_at)
-        })
-
+    variant = db.query(Variant).filter(Variant.variant_id == variant_id).first()
     db.close()
-    return jsonify(data)
+    
+    if not variant:
+        flash("Variant not found", "error")
+        return redirect("/dashboard")
+    
+    return render_template("ai_explain.html", variant_id=variant_id, variant=variant)
 
 
 # 🧠 AI EXPLAINER API (Safe RAG Layer)
 @app.route("/api/ai-explain/<int:variant_id>")
 @login_required
 def api_ai_explain(variant_id):
+    from ai.cost_control import llm_tracker, rate_limit_llm
+    from flask import session
+    
+    # Rate limit check
+    user_id = session.get("user_id")
+    allowed, reason = llm_tracker.can_query(user_id)
+    if not allowed:
+        return jsonify({"error": reason}), 429  # 429 Too Many Requests
+    
     query = request.args.get("query", "Summarize findings for this variant and explain applied ACMG rules.")
     
     db = SessionLocal()
@@ -880,7 +888,7 @@ def api_ai_explain(variant_id):
     
     try:
         from ai.explainer import ai_explainer
-        explanation = ai_explainer.get_explanation(query, variant_id, gene)
+        explanation = ai_explainer.get_explanation(query, variant_id, gene, user_id=user_id)
         db.close()
         return jsonify(explanation)
     except Exception as e:
@@ -911,11 +919,10 @@ if __name__ == "__main__":
         Base.metadata.create_all(bind=engine)
         create_admin()
     
-    # Start automated fetchers (Cron Job Only)
-    # To prevent looping/double-execution on startup, we disable immediate run.
-    # User must click "Run Evidence Fetcher" on dashboard manually.
+    # Start automated scheduler with all background jobs
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
-        print("✅ Scheduler initialized (Manual Trigger only to prevent loops)", flush=True)
+        from scheduler.job_config import start_scheduler
+        print("✅ Starting background scheduler with all jobs...", flush=True)
         start_scheduler(run_immediately=False)
 
     # Start Flask app

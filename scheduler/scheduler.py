@@ -8,7 +8,6 @@ from database.models import (
     EvidenceHistory,
     Alert,
     ACMGRule,
-    MLPrediction,
     ACMGEvidence
 )
 import json
@@ -47,7 +46,6 @@ from acmg.gene_config import get_gene_validity
 # NOTE: classify_variant() is DEPRECATED and MUST NOT be imported or called.
 # Use apply_acmg_rules() exclusively (FIX 2 — single classification engine).
 
-from ml.predictor import predict_variant
 
 
 # ==================================================
@@ -803,27 +801,6 @@ def run_evidence_fetchers(target_variant_id=None):
 
         except Exception as e:
             logger.error(f"  ❌ ACMG Engine Failed: {e}", exc_info=True)
-
-        # 1️⃣2️⃣ ML PREDICTION (Moved outside except so it always runs)
-        try:
-            ml_score, predicted_class = predict_variant(
-                allele_frequency=freq or 0,
-                acmg_rule_count=acmg_count,
-                pubmed_count=pubmed_count,
-                variant_type=v.variant_type,
-                zygosity=v.zygosity
-            )
-            # Convert native types
-            ml_score = float(ml_score)
-
-            db.add(MLPrediction(
-                variant_id=v.variant_id,
-                pathogenicity_score=ml_score,
-                predicted_class=predicted_class,
-                model_version="RF_v1"
-            ))
-        except Exception as ml_err:
-            logger.error(f"  ❌ ML Prediction failed for variant {v.variant_id}: {ml_err}")
 
         # ✅ Commit per variant to ensure progress is saved
         try:

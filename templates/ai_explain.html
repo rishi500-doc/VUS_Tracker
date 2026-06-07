@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <h2>🤖 AI Clinical Explanation</h2>
+            <p class="text-muted">Evidence-based interpretation of variant classification</p>
+        </div>
+    </div>
+
+    <!-- Variant Summary -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Variant Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <strong>Gene:</strong> <span id="gene">Loading...</span>
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Variant ID:</strong> <span id="variant_id">{{ variant_id }}</span>
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Classification:</strong> <span id="classification" class="badge">Loading...</span>
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Confidence:</strong> <span id="confidence" class="badge">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Query Input -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Ask AI about this variant</h5>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="query">Enter your question:</label>
+                        <textarea class="form-control" id="query" rows="3" placeholder="e.g., Why was this variant classified as VUS? What evidence is missing?"></textarea>
+                    </div>
+                    <button class="btn btn-primary" onclick="getExplanation()">
+                        <i class="fas fa-search"></i> Get AI Explanation
+                    </button>
+                    <button class="btn btn-secondary" onclick="getDefaultExplanation()">
+                        <i class="fas fa-sync-alt"></i> Default Explanation
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loading" class="row mt-4" style="display: none;">
+        <div class="col-md-12">
+            <div class="alert alert-info">
+                <div class="spinner-border spinner-border-sm mr-2" role="status">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <strong>Retrieving clinical evidence and generating explanation...</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Alert -->
+    <div id="error" class="row mt-4" style="display: none;">
+        <div class="col-md-12">
+            <div class="alert alert-danger" role="alert">
+                <h5 class="alert-heading">Error</h5>
+                <p id="error-message"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Explanation Results -->
+    <div id="explanation-container" style="display: none;">
+        <!-- Evidence Summary -->
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">📊 Evidence Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Population Evidence</h6>
+                                <p id="population-evidence" class="text-muted">-</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Functional Evidence</h6>
+                                <p id="functional-evidence" class="text-muted">-</p>
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <h6>Gene Mechanism</h6>
+                                <p id="gene-mechanism" class="text-muted">-</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Literature</h6>
+                                <p id="literature" class="text-muted">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ACMG Rules Explanation -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <h5 class="mb-0">✅ Rules Applied</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul id="applied-rules" class="list-group">
+                            <li class="list-group-item">No rules applied</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">❌ Rules Blocked</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul id="blocked-rules" class="list-group">
+                            <li class="list-group-item">No rules blocked</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Missing Evidence -->
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="mb-0">⚠️ Missing Evidence</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul id="missing-evidence" class="list-group">
+                            <li class="list-group-item">No missing evidence identified</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confidence Level -->
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">📈 Confidence Assessment</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="progress" style="height: 25px;">
+                            <div id="confidence-bar" class="progress-bar" role="progressbar" style="width: 0%; font-size: 14px; line-height: 25px;">
+                                Loading...
+                            </div>
+                        </div>
+                        <p class="mt-2 mb-0">
+                            <strong>Confidence Level:</strong> <span id="confidence-text">-</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .badge {
+        padding: 0.5em 0.75em;
+        font-size: 0.9em;
+    }
+    
+    .list-group-item {
+        border-left: 3px solid #007bff;
+    }
+    
+    .alert-info {
+        display: flex;
+        align-items: center;
+    }
+</style>
+
+<script>
+async function getExplanation() {
+    const query = document.getElementById('query').value;
+    if (!query.trim()) {
+        alert('Please enter a question');
+        return;
+    }
+    
+    const variantId = document.getElementById('variant_id').innerText;
+    await fetchExplanation(query, variantId);
+}
+
+async function getDefaultExplanation() {
+    const variantId = document.getElementById('variant_id').innerText;
+    const defaultQuery = "Summarize findings for this variant and explain applied ACMG rules.";
+    await fetchExplanation(defaultQuery, variantId);
+}
+
+async function fetchExplanation(query, variantId) {
+    const loading = document.getElementById('loading');
+    const error = document.getElementById('error');
+    const container = document.getElementById('explanation-container');
+    
+    // Reset display
+    loading.style.display = 'block';
+    error.style.display = 'none';
+    container.style.display = 'none';
+    
+    try {
+        const response = await fetch(`/api/ai-explain/${variantId}?query=${encodeURIComponent(query)}`);
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const data = await response.json();
+        
+        if (data.error) {
+            showError(data.error);
+            return;
+        }
+        
+        // Populate evidence summary
+        const summary = data.evidence_summary || {};
+        document.getElementById('population-evidence').innerText = summary.population || 'No data';
+        document.getElementById('functional-evidence').innerText = summary.functional || 'No data';
+        document.getElementById('gene-mechanism').innerText = summary.gene_mechanism || 'No data';
+        document.getElementById('literature').innerText = summary.literature || 'No data';
+        
+        // Populate applied rules
+        const appliedRules = data.why_rules_applied || [];
+        const appliedRulesList = document.getElementById('applied-rules');
+        if (appliedRules.length === 0) {
+            appliedRulesList.innerHTML = '<li class="list-group-item">No rules applied</li>';
+        } else {
+            appliedRulesList.innerHTML = appliedRules
+                .map(rule => `<li class="list-group-item"><strong>${rule.rule || 'Unknown'}:</strong> ${rule.explanation || rule}</li>`)
+                .join('');
+        }
+        
+        // Populate blocked rules
+        const blockedRules = data.why_rules_blocked || [];
+        const blockedRulesList = document.getElementById('blocked-rules');
+        if (blockedRules.length === 0) {
+            blockedRulesList.innerHTML = '<li class="list-group-item">No rules blocked</li>';
+        } else {
+            blockedRulesList.innerHTML = blockedRules
+                .map(rule => `<li class="list-group-item"><strong>${rule.rule || 'Unknown'}:</strong> ${rule.explanation || rule}</li>`)
+                .join('');
+        }
+        
+        // Populate missing evidence
+        const missingEvidence = data.missing_evidence || [];
+        const missingEvidenceList = document.getElementById('missing-evidence');
+        if (missingEvidence.length === 0) {
+            missingEvidenceList.innerHTML = '<li class="list-group-item">All relevant evidence retrieved</li>';
+        } else {
+            missingEvidenceList.innerHTML = missingEvidence
+                .map(evidence => `<li class="list-group-item">${evidence}</li>`)
+                .join('');
+        }
+        
+        // Populate confidence level
+        const confidence = data.confidence_level || 'unknown';
+        const confidenceMap = {
+            'high': { width: '100%', color: 'bg-success' },
+            'moderate': { width: '66%', color: 'bg-warning' },
+            'low': { width: '33%', color: 'bg-danger' },
+            'unknown': { width: '0%', color: 'bg-secondary' }
+        };
+        
+        const confLevel = confidenceMap[confidence] || confidenceMap['unknown'];
+        const confidenceBar = document.getElementById('confidence-bar');
+        confidenceBar.style.width = confLevel.width;
+        confidenceBar.className = `progress-bar ${confLevel.color}`;
+        confidenceBar.innerText = confidence.charAt(0).toUpperCase() + confidence.slice(1);
+        document.getElementById('confidence-text').innerText = confidence.toUpperCase();
+        
+        // Show results
+        loading.style.display = 'none';
+        container.style.display = 'block';
+        
+    } catch (err) {
+        showError(`Failed to fetch explanation: ${err.message}`);
+    }
+}
+
+function showError(message) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('explanation-container').style.display = 'none';
+    document.getElementById('error').style.display = 'block';
+    document.getElementById('error-message').innerText = message;
+}
+
+// Load default explanation on page load
+window.addEventListener('DOMContentLoaded', () => {
+    getDefaultExplanation();
+});
+</script>
+{% endblock %}

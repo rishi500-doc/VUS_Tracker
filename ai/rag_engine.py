@@ -2,10 +2,8 @@ import faiss
 import numpy as np
 import os
 import pickle
-import tiktoken
 from datetime import datetime
 import logging
-from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -16,41 +14,60 @@ logger = logging.getLogger(__name__)
 INDEX_PATH = "database/faiss_index.faiss"
 METADATA_PATH = "database/metadata.pkl"
 
+# ─────────────────────────────────────────────────────────────────────
+# Free local embeddings via sentence-transformers
+# Model: all-MiniLM-L6-v2  (384-dim, fast, good quality, ~80MB)
+# Alternative: BAAI/bge-small-en-v1.5 (better quality, same size)
+# ─────────────────────────────────────────────────────────────────────
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+EMBEDDING_DIM = 384  # Must match the model above
+
 class EmbeddingHelper:
     def __init__(self):
-        api_key = os.getenv("OPENAI_API_KEY")
-        if api_key:
-            self.client = OpenAI(api_key=api_key)
-        else:
-            self.client = None
-            logger.warning("OPENAI_API_KEY not found. Embeddings will not function.")
-        self.model = "text-embedding-3-large"
+        self._model = None  # Lazy load to avoid startup delays
+        logger.info(f"EmbeddingHelper: will use local model '{EMBEDDING_MODEL}' (no API key needed)")
+
+    def _load_model(self):
+        """Lazy-load the sentence-transformer model on first use."""
+        if self._model is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+                self._model = SentenceTransformer(EMBEDDING_MODEL)
+                logger.info(f"✅ Loaded embedding model: {EMBEDDING_MODEL}")
+            except ImportError:
+                logger.error(
+                    "sentence-transformers not installed. "
+                    "Run: pip install sentence-transformers"
+                )
+                self._model = None
+            except Exception as e:
+                logger.error(f"Failed to load embedding model: {e}")
+                self._model = None
+        return self._model
 
     def get_embeddings(self, texts):
-        if not self.client:
+        """Embed a list of strings. Returns float32 numpy array or None."""
+        model = self._load_model()
+        if model is None:
             return None
         try:
-            response = self.client.embeddings.create(input=texts, model=self.model)
-            return np.array([item.embedding for item in response.data]).astype('float32')
+            embeddings = model.encode(texts, convert_to_numpy=True, show_progress_bar=False)
+            return embeddings.astype("float32")
         except Exception as e:
-            if "insufficient_quota" in str(e).lower():
-                logger.error("❌ OpenAI Quota Exceeded. Disabling RAG indexing for this session.")
-                self.client = None # Stop further attempts
-            else:
-                logger.error(f"Embedding error: {e}")
+            logger.error(f"Embedding error: {e}")
             return None
+
 
 class RAGEngine:
     def __init__(self):
         self.embedding_helper = EmbeddingHelper()
-        self.tokenizer = tiktoken.get_encoding("cl100k_base")
-        self.dimension = 3072  # Dimension for text-embedding-3-large
-        
+        self.dimension = EMBEDDING_DIM
+
         # Load or Create Index
         if os.path.exists(INDEX_PATH) and os.path.exists(METADATA_PATH):
             try:
                 self.index = faiss.read_index(INDEX_PATH)
-                with open(METADATA_PATH, 'rb') as f:
+                with open(METADATA_PATH, "rb") as f:
                     self.metadata = pickle.load(f)
                 logger.info("Loaded existing FAISS index and metadata.")
             except Exception as e:
@@ -67,40 +84,42 @@ class RAGEngine:
     def save(self):
         os.makedirs(os.path.dirname(INDEX_PATH), exist_ok=True)
         faiss.write_index(self.index, INDEX_PATH)
-        with open(METADATA_PATH, 'wb') as f:
+        with open(METADATA_PATH, "wb") as f:
             pickle.dump(self.metadata, f)
         logger.info("Saved FAISS index and metadata.")
 
     def chunk_text(self, text, chunk_size=300, chunk_overlap=50):
         """
-        Chunk text by tokens.
+        Simple word-based chunking (no tiktoken needed).
         """
-        tokens = self.tokenizer.encode(str(text))
+        words = str(text).split()
         chunks = []
-        for i in range(0, len(tokens), chunk_size - chunk_overlap):
-            chunk_tokens = tokens[i : i + chunk_size]
-            chunks.append(self.tokenizer.decode(chunk_tokens))
-            if i + chunk_size >= len(tokens):
+        step = chunk_size - chunk_overlap
+        for i in range(0, len(words), step):
+            chunk = " ".join(words[i : i + chunk_size])
+            chunks.append(chunk)
+            if i + chunk_size >= len(words):
                 break
-        return chunks
+        return chunks if chunks else [str(text)]
 
     def add_documents(self, docs):
         """
-        Exposes add capability. docs list of dict {text, source, gene, variant}
+        Add documents to the FAISS index.
+        docs: list of dict {text, source, gene, variant, ...}
         """
         all_chunks = []
         all_metas = []
-        
+
         for doc in docs:
             text = doc.get("text", "")
             if not text:
                 continue
-            
+
             chunks = self.chunk_text(text)
             for i, chunk in enumerate(chunks):
                 all_chunks.append(chunk)
                 meta = doc.copy()
-                meta["text"] = chunk  # Store text for retrieval
+                meta["text"] = chunk
                 meta["chunk_index"] = i
                 meta["date"] = meta.get("date", datetime.now().isoformat())
                 all_metas.append(meta)
@@ -117,24 +136,23 @@ class RAGEngine:
 
     def query(self, query_text, k=5, gene=None):
         """
-        Deterministic retrieval using FAISS.
+        Retrieve relevant documents via FAISS similarity search.
         """
         query_embedding = self.embedding_helper.get_embeddings([query_text])
         if query_embedding is None:
             return []
 
-        # Increase search depth for gene filtering
         distances, indices = self.index.search(query_embedding, k * 5)
-        
+
         results = []
         for dist, idx in zip(distances[0], indices[0]):
             if idx == -1 or idx >= len(self.metadata):
                 continue
-            
+
             meta = self.metadata[idx]
             if gene and meta.get("gene") != gene:
                 continue
-            
+
             results.append({
                 "text": meta.get("text", ""),
                 "metadata": meta,
@@ -144,7 +162,7 @@ class RAGEngine:
                 break
         return results
 
-    # Compatibility Helpers
+    # Compatibility helpers (used by scheduler)
     def add_evidence(self, collection_name, text, metadata):
         doc = metadata.copy()
         doc["text"] = text
@@ -153,5 +171,6 @@ class RAGEngine:
 
     def query_evidence(self, query_text, gene=None, collections=None, n_results=5):
         return self.query(query_text, k=n_results, gene=gene)
+
 
 rag_engine = RAGEngine()
